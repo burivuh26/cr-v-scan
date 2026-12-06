@@ -30,8 +30,8 @@ jobs:
       - name: Unit tests (native)
         run: pio test -e native
 
-      - name: Build ESP32 firmware
-        run: pio run -e esp32dev
+      - name: Build firmware
+        run: pio run -e esp32s3 -e esp32dev
 
       - name: Package firmware
         id: pkg
@@ -39,36 +39,47 @@ jobs:
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME//\//-}-$(git rev-parse --short HEAD)"
           [[ "$GITHUB_REF" == refs/tags/* ]] && VERSION="$GITHUB_REF_NAME"
-          B=.pio/build/esp32dev
           OUT=../dist
           mkdir -p "$OUT"
           BOOT_APP0=$(find ~/.platformio/packages -path '*partitions/boot_app0.bin' | head -1)
 
-          # Один файл для прошивки с адреса 0x0 (веб-прошивальщик, esptool).
-          python -m esptool --chip esp32 merge_bin -o "$OUT/cr-v-scan-esp32-full.bin" \
-            --flash_mode dio --flash_freq 40m --flash_size 4MB \
-            0x1000 "$B/bootloader.bin" \
-            0x8000 "$B/partitions.bin" \
-            0xe000 "$BOOT_APP0" \
-            0x10000 "$B/firmware.bin"
-
-          # Только приложение, для обновления уже прошитой платы (адрес 0x10000).
-          cp "$B/firmware.bin" "$OUT/cr-v-scan-esp32-app.bin"
+          # env  чип  адрес_загрузчика
+          while read -r ENV CHIP BOOT_ADDR; do
+            B=.pio/build/$ENV
+            # Один файл для прошивки с адреса 0x0 (веб-прошивальщик, esptool).
+            python -m esptool --chip "$CHIP" merge_bin -o "$OUT/cr-v-scan-$ENV-full.bin" \
+              --flash_mode keep --flash_freq keep --flash_size keep \
+              "$BOOT_ADDR" "$B/bootloader.bin" \
+              0x8000 "$B/partitions.bin" \
+              0xe000 "$BOOT_APP0" \
+              0x10000 "$B/firmware.bin"
+            # Только приложение, для обновления уже прошитой платы (адрес 0x10000).
+            cp "$B/firmware.bin" "$OUT/cr-v-scan-$ENV-app.bin"
+          done <<'ENVS'
+          esp32s3 esp32s3 0x0
+          esp32dev esp32 0x1000
+          ENVS
 
           cat > "$OUT/FLASHING.txt" <<EOF
-          cr-v-scan $VERSION, плата ESP32 (esp32dev, 4 МБ флеш)
+          cr-v-scan $VERSION
+
+          Файлы:
+            cr-v-scan-esp32s3-*   ESP32-S3 (ESP32-S3-WROOM-1, DevKitC-1 и клоны)
+            cr-v-scan-esp32dev-*  классический ESP32 (DevKit v1, WROOM-32)
+            *-full.bin  полный образ, прошивать с адреса 0x0
+            *-app.bin   только приложение, адрес 0x10000
 
           Проще всего, из браузера (Chrome/Edge):
             https://espressif.github.io/esptool-js/
-            Connect -> Flash Address 0x0 -> файл cr-v-scan-esp32-full.bin -> Program
+            Connect -> Flash Address 0x0 -> файл cr-v-scan-<плата>-full.bin -> Program
+            Если плата не находится: держать BOOT, нажать и отпустить RST, отпустить BOOT.
 
           Из командной строки:
-            esptool.py --chip esp32 write_flash 0x0 cr-v-scan-esp32-full.bin
-
-          Обновить только приложение на уже прошитой плате:
-            esptool.py --chip esp32 write_flash 0x10000 cr-v-scan-esp32-app.bin
+            esptool.py write_flash 0x0 cr-v-scan-esp32s3-full.bin
 
           Консоль: 115200 бод, команда help.
+          На ESP32-S3 DevKitC консоль идёт через разъём USB-UART («COM»/«UART»),
+          на Mac он виден как /dev/cu.usbserial-* или /dev/cu.wchusbserial-*.
           EOF
           ( cd "$OUT" && sha256sum *.bin > SHA256SUMS )
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"

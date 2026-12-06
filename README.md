@@ -2,6 +2,8 @@
 
 Диагностика и (в перспективе) бортовой компьютер для **Honda CR-V RD1** на ESP32.
 
+Плата: ESP32-S3-WROOM-1 N8R2 на DevKitC-1-совместимой плате (сборка для классического ESP32 тоже есть).
+
 Машина: европейский RD1 после рестайлинга, 1999 год, B20B, 3-контактный диагностический разъём (DLC).
 ЭБУ говорит на проприетарном протоколе Honda по K-line (9600 бод); это не OBD-II, ELM327 его не читает.
 
@@ -18,7 +20,7 @@
 ## Структура
 
 ```
-firmware/                      PlatformIO-проект для ESP32 (Arduino)
+firmware/                      PlatformIO-проект для ESP32-S3 / ESP32 (Arduino)
   lib/HondaDlc/src/
     honda_dlc_frame.*          кадры, контрольная сумма, фильтр эха (чистый C++)
     honda_decode.*             адреса и формулы параметров (чистый C++, ГИПОТЕЗА)
@@ -42,7 +44,7 @@ GitHub Actions собирает прошивку на каждый пуш:
 - **версии:** раздел [Releases](https://github.com/burivuh26/cr-v-scan/releases), публикуется при пуше тега `v*` (например, `git tag v0.1.0 && git push origin v0.1.0`).
 
 Прошить из браузера (Chrome/Edge): открыть [ESP Web Tool](https://espressif.github.io/esptool-js/),
-нажать *Connect*, указать адрес `0x0` и файл `cr-v-scan-esp32-full.bin`, затем *Program*.
+нажать *Connect*, указать адрес `0x0` и файл `cr-v-scan-esp32s3-full.bin` (для классического ESP32 — `cr-v-scan-esp32dev-full.bin`), затем *Program*.
 Подробности в `FLASHING.txt` внутри архива.
 
 ## Сборка локально
@@ -50,7 +52,7 @@ GitHub Actions собирает прошивку на каждый пуш:
 ```bash
 cd firmware
 pio test -e native            # тесты протокола на ПК
-pio run -e esp32dev -t upload # прошить ESP32
+pio run -e esp32s3 -t upload  # прошить ESP32-S3 (классический ESP32: -e esp32dev)
 pio device monitor            # консоль, 115200
 ```
 
