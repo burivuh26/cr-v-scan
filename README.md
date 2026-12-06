@@ -34,7 +34,18 @@ docs/
   references.md                источники и правило заимствования
 ```
 
-## Быстрый старт
+## Готовая прошивка (без PlatformIO)
+
+GitHub Actions собирает прошивку на каждый пуш:
+
+- **последняя сборка:** вкладка [Actions](https://github.com/burivuh26/cr-v-scan/actions/workflows/firmware.yml) → нужный запуск → внизу раздел *Artifacts* → `cr-v-scan-…` (zip-архив, скачивание требует входа в GitHub);
+- **версии:** раздел [Releases](https://github.com/burivuh26/cr-v-scan/releases), публикуется при пуше тега `v*` (например, `git tag v0.1.0 && git push origin v0.1.0`).
+
+Прошить из браузера (Chrome/Edge): открыть [ESP Web Tool](https://espressif.github.io/esptool-js/),
+нажать *Connect*, указать адрес `0x0` и файл `cr-v-scan-esp32-full.bin`, затем *Program*.
+Подробности в `FLASHING.txt` внутри архива.
+
+## Сборка локально
 
 ```bash
 cd firmware

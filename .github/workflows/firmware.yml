@@ -2,7 +2,13 @@ name: firmware
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # для публикации релиза по тегу
 
 jobs:
   build:
@@ -11,16 +17,75 @@ jobs:
       run:
         working-directory: firmware
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: pio-${{ hashFiles('firmware/platformio.ini') }}
-      - run: pip install platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio "esptool>=4.7,<5"
+
       - name: Unit tests (native)
         run: pio test -e native
+
       - name: Build ESP32 firmware
         run: pio run -e esp32dev
+
+      - name: Package firmware
+        id: pkg
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME//\//-}-$(git rev-parse --short HEAD)"
+          [[ "$GITHUB_REF" == refs/tags/* ]] && VERSION="$GITHUB_REF_NAME"
+          B=.pio/build/esp32dev
+          OUT=../dist
+          mkdir -p "$OUT"
+          BOOT_APP0=$(find ~/.platformio/packages -path '*partitions/boot_app0.bin' | head -1)
+
+          # Один файл для прошивки с адреса 0x0 (веб-прошивальщик, esptool).
+          python -m esptool --chip esp32 merge_bin -o "$OUT/cr-v-scan-esp32-full.bin" \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 "$B/bootloader.bin" \
+            0x8000 "$B/partitions.bin" \
+            0xe000 "$BOOT_APP0" \
+            0x10000 "$B/firmware.bin"
+
+          # Только приложение, для обновления уже прошитой платы (адрес 0x10000).
+          cp "$B/firmware.bin" "$OUT/cr-v-scan-esp32-app.bin"
+
+          cat > "$OUT/FLASHING.txt" <<EOF
+          cr-v-scan $VERSION, плата ESP32 (esp32dev, 4 МБ флеш)
+
+          Проще всего, из браузера (Chrome/Edge):
+            https://espressif.github.io/esptool-js/
+            Connect -> Flash Address 0x0 -> файл cr-v-scan-esp32-full.bin -> Program
+
+          Из командной строки:
+            esptool.py --chip esp32 write_flash 0x0 cr-v-scan-esp32-full.bin
+
+          Обновить только приложение на уже прошитой плате:
+            esptool.py --chip esp32 write_flash 0x10000 cr-v-scan-esp32-app.bin
+
+          Консоль: 115200 бод, команда help.
+          EOF
+          ( cd "$OUT" && sha256sum *.bin > SHA256SUMS )
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ls -l "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cr-v-scan-${{ steps.pkg.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ../dist/* \
+            --title "cr-v-scan $GITHUB_REF_NAME" \
+            --notes-file ../dist/FLASHING.txt \
+            --verify-tag
