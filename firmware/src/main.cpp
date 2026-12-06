@@ -89,7 +89,7 @@ static void cmdHelp() {
   Serial.println(F(
       "# Команды (числа адресов/длин в hex, интервалы в мс):\n"
       "#   help                 эта справка\n"
-      "#   loop                 петлевой тест трансивера (без машины / без зажигания)\n"
+      "#   loop                 петлевой тест адаптера (без машины / без зажигания)\n"
       "#   ping                 прочитать блок 00, проверить связь с ЭБУ\n"
       "#   read AA [LL]         прочитать LL байт (1..10 hex, по умолч. 10) с адреса AA\n"
       "#   dump [AA] [BB]       дамп памяти блоками по 16 байт от AA до BB (по умолч. 00..FF)\n"
@@ -112,11 +112,11 @@ static void cmdLoop() {
   printHex(rx, sizeof(pattern));
   Serial.printf("\n# совпало %u из %u: ", (unsigned)ok, (unsigned)sizeof(pattern));
   if (ok == sizeof(pattern))
-    Serial.println("трансивер и UART в порядке");
+    Serial.println("адаптер и UART в порядке");
   else if (ok == 0)
-    Serial.println("эха нет: проверь TX/RX, питание трансивера (VCC 3.3 В, VS 12 В), подтяжку K-line");
+    Serial.println("эха нет: проверь GPIO16/17, направление диода, питание модуля 3V3/5V");
   else
-    Serial.println("эхо искажено: шум, нет подтяжки K-line или неверное питание трансивера");
+    Serial.println("эхо искажено: плохой контакт, нет общего GND, неверное питание модуля");
 }
 
 static void cmdPing() {
