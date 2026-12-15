@@ -87,18 +87,18 @@ static bool parseUint(const char* s, uint32_t& out) {
 
 static void cmdHelp() {
   Serial.println(F(
-      "# Команды (числа адресов/длин в hex, интервалы в мс):\n"
-      "#   help                 эта справка\n"
-      "#   loop                 петлевой тест адаптера (без машины / без зажигания)\n"
-      "#   ping                 прочитать блок 00, проверить связь с ЭБУ\n"
-      "#   read AA [LL]         прочитать LL байт (1..10 hex, по умолч. 10) с адреса AA\n"
-      "#   dump [AA] [BB]       дамп памяти блоками по 16 байт от AA до BB (по умолч. 00..FF)\n"
-      "#   watch AA [LL] [ms]   читать в цикле, любая клавиша останавливает\n"
-      "#   live [ms]            расшифрованные параметры в цикле (ГИПОТЕЗА, сверять!)\n"
-      "#   dtc                  прочитать таблицу ошибок 40..4F\n"
-      "#   clear yes            СБРОСИТЬ ошибки и адаптации ЭБУ\n"
-      "#   rpm period|quarter   формула оборотов (сверить с тахометром)\n"
-      "#   timeout ms           ожидание ответа ЭБУ (по умолч. 200)\n"
+      "# Команды (числа адресов/длин в hex, интервалы в мс):\r\n"
+      "#   help                 эта справка\r\n"
+      "#   loop                 петлевой тест адаптера (без машины / без зажигания)\r\n"
+      "#   ping                 прочитать блок 00, проверить связь с ЭБУ\r\n"
+      "#   read AA [LL]         прочитать LL байт (1..10 hex, по умолч. 10) с адреса AA\r\n"
+      "#   dump [AA] [BB]       дамп памяти блоками по 16 байт от AA до BB (по умолч. 00..FF)\r\n"
+      "#   watch AA [LL] [ms]   читать в цикле, любая клавиша останавливает\r\n"
+      "#   live [ms]            расшифрованные параметры в цикле (ГИПОТЕЗА, сверять!)\r\n"
+      "#   dtc                  прочитать таблицу ошибок 40..4F\r\n"
+      "#   clear yes            СБРОСИТЬ ошибки и адаптации ЭБУ\r\n"
+      "#   rpm period|quarter   формула оборотов (сверить с тахометром)\r\n"
+      "#   timeout ms           ожидание ответа ЭБУ (по умолч. 200)\r\n"
       "#   stats                счётчики обмена"));
 }
 
@@ -108,9 +108,9 @@ static void cmdLoop() {
   const size_t ok = port.loopback(pattern, sizeof(pattern), rx, 100);
   Serial.print("# tx: ");
   printHex(pattern, sizeof(pattern));
-  Serial.print("\n# rx: ");
+  Serial.print("\r\n# rx: ");
   printHex(rx, sizeof(pattern));
-  Serial.printf("\n# совпало %u из %u: ", (unsigned)ok, (unsigned)sizeof(pattern));
+  Serial.printf("\r\n# совпало %u из %u: ", (unsigned)ok, (unsigned)sizeof(pattern));
   if (ok == sizeof(pattern))
     Serial.println("адаптер и UART в порядке");
   else if (ok == 0)
@@ -145,7 +145,7 @@ static void cmdDump(char* a1, char* a2) {
     Serial.println("# использование: dump [AA] [BB]");
     return;
   }
-  Serial.printf("# дамп %02X..%02X\n", from, to);
+  Serial.printf("# дамп %02X..%02X\r\n", from, to);
   uint8_t d[16];
   for (unsigned a = from & 0xF0; a <= to; a += 16) {
     readAndPrint(uint8_t(a), 16, d);
@@ -223,7 +223,7 @@ static void cmdDtc() {
   }
   Serial.print("# установлены индексы (кандидаты в коды мигания CEL):");
   for (size_t i = 0; i < n; ++i) Serial.printf(" %u", idx[i]);
-  Serial.println("\n# сверь с кодами по миганию CEL при замкнутом SCS, см. docs/memory-map.md");
+  Serial.println("\r\n# сверь с кодами по миганию CEL при замкнутом SCS, см. docs/memory-map.md");
 }
 
 static void cmdClear(char* a1) {
@@ -233,7 +233,7 @@ static void cmdClear(char* a1) {
     return;
   }
   const Status s = ecu.clearDtc();
-  Serial.printf("# сброс ошибок: %s\n", statusName(s));
+  Serial.printf("# сброс ошибок: %s\r\n", statusName(s));
 }
 
 static void cmdRpm(char* a1) {
@@ -245,19 +245,19 @@ static void cmdRpm(char* a1) {
     Serial.println("# использование: rpm period|quarter");
     return;
   }
-  Serial.printf("# формула оборотов: %s\n",
+  Serial.printf("# формула оборотов: %s\r\n",
                 rpmFormula == RpmFormula::Period ? "period (1875000/(raw+1))" : "quarter (raw/4)");
 }
 
 static void cmdTimeout(char* a1) {
   uint32_t ms;
   if (a1 && parseUint(a1, ms) && ms >= 20 && ms <= 2000) ecu.timeoutMs = ms;
-  Serial.printf("# таймаут ответа: %lu мс\n", (unsigned long)ecu.timeoutMs);
+  Serial.printf("# таймаут ответа: %lu мс\r\n", (unsigned long)ecu.timeoutMs);
 }
 
 static void cmdStats() {
   const EcuStats& s = ecu.stats();
-  Serial.printf("# ok=%lu timeout=%lu bad_header=%lu bad_checksum=%lu\n", (unsigned long)s.ok,
+  Serial.printf("# ok=%lu timeout=%lu bad_header=%lu bad_checksum=%lu\r\n", (unsigned long)s.ok,
                 (unsigned long)s.timeout, (unsigned long)s.badHeader,
                 (unsigned long)s.badChecksum);
 }
@@ -281,7 +281,7 @@ static void dispatch(char* l) {
   else if (!strcmp(cmd, "rpm")) cmdRpm(a1);
   else if (!strcmp(cmd, "timeout")) cmdTimeout(a1);
   else if (!strcmp(cmd, "stats")) cmdStats();
-  else Serial.printf("# неизвестная команда '%s', см. help\n", cmd);
+  else Serial.printf("# неизвестная команда '%s', см. help\r\n", cmd);
 }
 
 // ---------------------------------------------------------------- main
@@ -290,7 +290,7 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   port.begin(Serial2, KLINE_RX_PIN, KLINE_TX_PIN);
-  Serial.printf("# cr-v-scan, K-line RX=GPIO%d TX=GPIO%d, 9600 8N1\n", KLINE_RX_PIN,
+  Serial.printf("# cr-v-scan, K-line RX=GPIO%d TX=GPIO%d, 9600 8N1\r\n", KLINE_RX_PIN,
                 KLINE_TX_PIN);
   cmdHelp();
   Serial.print("> ");
