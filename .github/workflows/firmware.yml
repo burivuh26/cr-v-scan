@@ -78,8 +78,8 @@ jobs:
             esptool.py write_flash 0x0 cr-v-scan-esp32s3-full.bin
 
           Консоль: 115200 бод, команда help.
-          На ESP32-S3 DevKitC консоль идёт через разъём USB-UART («COM»/«UART»),
-          на Mac он виден как /dev/cu.usbserial-* или /dev/cu.wchusbserial-*.
+          На ESP32-S3 DevKitC прошивка и консоль идут через нативный разъём «USB»
+          (на Mac /dev/cu.usbmodem*), драйвер не нужен. Разъём «COM» не использовать.
           EOF
           ( cd "$OUT" && sha256sum *.bin > SHA256SUMS )
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
