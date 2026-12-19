@@ -88,6 +88,19 @@ uint8_t KLinePort::idleHighPercent(uint32_t ms) {
   return total ? uint8_t(high * 100 / total) : 0;
 }
 
+uint32_t KLinePort::hold(uint8_t b, uint32_t ms) {
+  uint32_t n = 0;
+  const uint32_t startMs = millis();
+  while (millis() - startMs < ms) {
+    serial_->write(b);
+    ++n;
+    while (serial_->available()) serial_->read();  // эхо не копим
+  }
+  serial_->flush();
+  drain();
+  return n;
+}
+
 }  // namespace hdlc
 
 #endif  // ARDUINO

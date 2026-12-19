@@ -94,6 +94,7 @@ static void cmdHelp() {
       "#   init                 стартовая последовательность для ЭБУ 96-01 (из kerpz)\r\n"
       "#   level                уровень линии в покое (ожидаем ~100% единицы)\r\n"
       "#   listen [ms]          слушать линию, ничего не отправляя (по умолч. 2000)\r\n"
+      "#   drive [s]            слать 00 в линию s секунд (по умолч. 10): мерить K-line мультиметром\r\n"
       "#   read AA [LL]         прочитать LL байт (1..10 hex, по умолч. 10) с адреса AA\r\n"
       "#   dump [AA] [BB]       дамп памяти блоками по 16 байт от AA до BB (по умолч. 00..FF)\r\n"
       "#   watch AA [LL] [ms]   читать в цикле, любая клавиша останавливает\r\n"
@@ -158,6 +159,19 @@ static void cmdLevel() {
     Serial.println("линия прижата к нулю: K-line закорочена на землю, или это не тот контакт");
   else
     Serial.println("на линии идёт обмен или помехи, посмотри listen");
+}
+
+static void cmdDrive(char* a1) {
+  uint32_t sec = 10;
+  if ((a1 && !parseUint(a1, sec)) || sec == 0 || sec > 60) {
+    Serial.println("# использование: drive [s], 1..60");
+    return;
+  }
+  Serial.printf("# %lu с шлю 00 в линию. Мерь напряжение K-line относительно массы машины:\r\n",
+                (unsigned long)sec);
+  Serial.println("#   в покое ~5 В; во время drive должно упасть примерно до 0.5-1 В");
+  const uint32_t n = port.hold(0x00, sec * 1000);
+  Serial.printf("# отправлено %lu байт, линия отпущена\r\n", (unsigned long)n);
 }
 
 static void cmdListen(char* a1) {
@@ -323,6 +337,7 @@ static void dispatch(char* l) {
   else if (!strcmp(cmd, "init")) cmdInit();
   else if (!strcmp(cmd, "level")) cmdLevel();
   else if (!strcmp(cmd, "listen")) cmdListen(a1);
+  else if (!strcmp(cmd, "drive")) cmdDrive(a1);
   else if (!strcmp(cmd, "read")) cmdRead(a1, a2);
   else if (!strcmp(cmd, "dump")) cmdDump(a1, a2);
   else if (!strcmp(cmd, "watch")) cmdWatch(a1, a2, a3);

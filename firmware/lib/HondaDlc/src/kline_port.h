@@ -39,6 +39,10 @@ class KLinePort {
   // Покой K-line = единица, так что ожидаем ≈100 %.
   uint8_t idleHighPercent(uint32_t ms);
 
+  // Непрерывно передаёт байт b в течение ms миллисекунд (проверка мультиметром,
+  // что передатчик реально тянет K-line). Возвращает число отправленных байт.
+  uint32_t hold(uint8_t b, uint32_t ms);
+
  private:
   HardwareSerial* serial_ = nullptr;
   int rxPin_ = -1;
