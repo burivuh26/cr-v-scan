@@ -90,7 +90,10 @@ static void cmdHelp() {
       "# Команды (числа адресов/длин в hex, интервалы в мс):\r\n"
       "#   help                 эта справка\r\n"
       "#   loop                 петлевой тест адаптера (без машины / без зажигания)\r\n"
-      "#   ping                 прочитать блок 00, проверить связь с ЭБУ\r\n"
+      "#   ping                 прочитать блок 00; если молчит, init и ещё раз\r\n"
+      "#   init                 стартовая последовательность для ЭБУ 96-01 (из kerpz)\r\n"
+      "#   level                уровень линии в покое (ожидаем ~100% единицы)\r\n"
+      "#   listen [ms]          слушать линию, ничего не отправляя (по умолч. 2000)\r\n"
       "#   read AA [LL]         прочитать LL байт (1..10 hex, по умолч. 10) с адреса AA\r\n"
       "#   dump [AA] [BB]       дамп памяти блоками по 16 байт от AA до BB (по умолч. 00..FF)\r\n"
       "#   watch AA [LL] [ms]   читать в цикле, любая клавиша останавливает\r\n"
@@ -119,13 +122,58 @@ static void cmdLoop() {
     Serial.println("эхо искажено: плохой контакт, нет общего GND, неверное питание модуля");
 }
 
+static void cmdInit() {
+  uint8_t rx[64];
+  const TransactResult tr = port.transact(kObd2InitSeq, kObd2InitSeqLen, rx, sizeof(rx),
+                                          kObd2InitPauseMs);
+  Serial.print("# init: отправлено ");
+  printHex(kObd2InitSeq, kObd2InitSeqLen);
+  Serial.printf("\r\n# эхо: %s, ответ (%u байт): ",
+                tr.echoSeen ? (tr.echoCorrupt ? "искажено" : "есть") : "нет",
+                (unsigned)tr.rxLen);
+  printHex(rx, tr.rxLen < sizeof(rx) ? tr.rxLen : sizeof(rx));
+  Serial.println();
+}
+
 static void cmdPing() {
   uint8_t d[16];
-  const Status s = readAndPrint(0x00, 16, d);
+  Status s = readAndPrint(0x00, 16, d);
+  if (s == Status::Timeout) {
+    Serial.println("# нет ответа, пробую стартовую последовательность (init)");
+    cmdInit();
+    s = readAndPrint(0x00, 16, d);
+  }
   if (s == Status::Ok)
     Serial.println("# ЭБУ отвечает");
   else
-    Serial.println("# нет ответа. Зажигание включено? Сначала проверь команду loop.");
+    Serial.println("# нет ответа. Проверь: зажигание вкл., K-line и GND на своих контактах, level, listen");
+}
+
+static void cmdLevel() {
+  const uint8_t pct = port.idleHighPercent(200);
+  Serial.printf("# линия в единице %u%% времени: ", pct);
+  if (pct >= 98)
+    Serial.println("покой, как и должно быть");
+  else if (pct <= 2)
+    Serial.println("линия прижата к нулю: K-line закорочена на землю, или это не тот контакт");
+  else
+    Serial.println("на линии идёт обмен или помехи, посмотри listen");
+}
+
+static void cmdListen(char* a1) {
+  uint32_t ms = 2000;
+  if (a1 && !parseUint(a1, ms)) {
+    Serial.println("# использование: listen [ms]");
+    return;
+  }
+  uint8_t rx[128];
+  const size_t n = port.listen(rx, sizeof(rx), ms);
+  Serial.printf("# за %lu мс принято %u байт", (unsigned long)ms, (unsigned)n);
+  if (n) {
+    Serial.print(": ");
+    printHex(rx, n < sizeof(rx) ? n : sizeof(rx));
+  }
+  Serial.println();
 }
 
 static void cmdRead(char* a1, char* a2) {
@@ -272,6 +320,9 @@ static void dispatch(char* l) {
   if (!strcmp(cmd, "help") || !strcmp(cmd, "?")) cmdHelp();
   else if (!strcmp(cmd, "loop")) cmdLoop();
   else if (!strcmp(cmd, "ping")) cmdPing();
+  else if (!strcmp(cmd, "init")) cmdInit();
+  else if (!strcmp(cmd, "level")) cmdLevel();
+  else if (!strcmp(cmd, "listen")) cmdListen(a1);
   else if (!strcmp(cmd, "read")) cmdRead(a1, a2);
   else if (!strcmp(cmd, "dump")) cmdDump(a1, a2);
   else if (!strcmp(cmd, "watch")) cmdWatch(a1, a2, a3);

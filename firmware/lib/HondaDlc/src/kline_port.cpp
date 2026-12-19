@@ -2,10 +2,13 @@
 
 #include "kline_port.h"
 
+#include <driver/gpio.h>
+
 namespace hdlc {
 
 void KLinePort::begin(HardwareSerial& serial, int rxPin, int txPin) {
   serial_ = &serial;
+  rxPin_ = rxPin;
   serial_->begin(kBaud, SERIAL_8N1, rxPin, txPin);
   // Не трогать pinMode() на TX после begin(): в arduino-esp32 3.x это
   // отключает пин от UART.
@@ -58,6 +61,31 @@ size_t KLinePort::loopback(const uint8_t* tx, size_t len, uint8_t* rx, uint32_t 
   for (size_t i = 0; i < n; ++i)
     if (rx[i] == tx[i]) ++ok;
   return ok;
+}
+
+size_t KLinePort::listen(uint8_t* rx, size_t maxLen, uint32_t ms) {
+  size_t n = 0;
+  const uint32_t startMs = millis();
+  while (millis() - startMs < ms) {
+    while (serial_->available()) {
+      const int b = serial_->read();
+      if (n < maxLen) rx[n] = uint8_t(b);
+      ++n;
+    }
+    delay(1);
+  }
+  return n;
+}
+
+uint8_t KLinePort::idleHighPercent(uint32_t ms) {
+  uint32_t high = 0, total = 0;
+  const uint32_t startMs = millis();
+  while (millis() - startMs < ms) {
+    if (gpio_get_level(gpio_num_t(rxPin_))) ++high;
+    ++total;
+    delayMicroseconds(50);
+  }
+  return total ? uint8_t(high * 100 / total) : 0;
 }
 
 }  // namespace hdlc

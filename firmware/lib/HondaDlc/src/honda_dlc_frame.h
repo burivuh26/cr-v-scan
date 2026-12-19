@@ -23,6 +23,13 @@ constexpr size_t kReadRequestLen = 5;
 constexpr size_t kClearRequestLen = 4;
 constexpr size_t kClearResponseLen = 3;
 
+// Стартовая последовательность для ЭБУ «OBD2»-поколения (≈1996–2001).
+// Источник: kerpz/ArduinoHondaOBD (dlcInit), после неё пауза 200–300 мс.
+// ЭБУ Civic отвечают и без неё, для CR-V RD1 проверяем.
+extern const uint8_t kObd2InitSeq[];
+extern const size_t kObd2InitSeqLen;
+constexpr uint32_t kObd2InitPauseMs = 300;
+
 // Максимальная длина одного чтения. Справочные проекты читают по 16 байт;
 // больше на реальной ЭБУ не проверялось.
 constexpr uint8_t kMaxReadLen = 16;

@@ -2,6 +2,9 @@
 
 namespace hdlc {
 
+const uint8_t kObd2InitSeq[] = {0x68, 0x6A, 0xF5, 0xAF, 0xBF, 0xB3, 0xB2, 0xC1, 0xDB, 0xB3, 0xE9};
+const size_t kObd2InitSeqLen = sizeof(kObd2InitSeq);
+
 uint8_t checksum(const uint8_t* data, size_t len) {
   uint8_t sum = 0;
   for (size_t i = 0; i < len; ++i) sum = uint8_t(sum + data[i]);

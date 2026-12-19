@@ -32,8 +32,16 @@ class KLinePort {
   // Возвращает количество совпавших байт.
   size_t loopback(const uint8_t* tx, size_t len, uint8_t* rx, uint32_t timeoutMs);
 
+  // Пассивно слушает линию ms миллисекунд. Возвращает число принятых байт.
+  size_t listen(uint8_t* rx, size_t maxLen, uint32_t ms);
+
+  // Доля времени (0..100 %), когда RX был в единице, за ms миллисекунд.
+  // Покой K-line = единица, так что ожидаем ≈100 %.
+  uint8_t idleHighPercent(uint32_t ms);
+
  private:
   HardwareSerial* serial_ = nullptr;
+  int rxPin_ = -1;
   void drain();
 };
 
